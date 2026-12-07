@@ -45,20 +45,23 @@ public class SellManager {
 
     public boolean sell(Player player, ItemStack stack) {
         GeneratorAPI api = NextGens.getApi();
-        User user = userManager.getUser(player);
-        Double value = api.getWorth(stack);
-        if (value == null || !Double.isFinite(value) || value <= 0) return false;
-        // Leave the drop available when the economy provider rejects the payment.
+        Double worth = api.getWorth(stack);
+        if (worth == null || !Double.isFinite(worth) || worth <= 0) {
+            return false;
+        }
+
+        User user = this.userManager.getUser(player);
+        int amount = stack.getAmount();
+        double value = SellDataCalculator.calculateSellData(player, user, null, worth, amount).getTotalValue();
+        if (!Double.isFinite(value) || value <= 0) return false;
         try {
             EconomyResponse response = GensEconomy.deposit(player, value);
             if (response == null || !response.transactionSuccess()) return false;
         } catch (RuntimeException exception) {
             return false;
         }
-        // Update statistics
         user.addEarnings(value);
-        user.addItemsSold(stack.getAmount());
-        // Remove the item
+        user.addItemsSold(amount);
         stack.setAmount(0);
         return true;
     }
